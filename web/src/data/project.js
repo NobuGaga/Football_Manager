@@ -27,7 +27,7 @@ const flowSteps = [
   },
   {
     short: '赛前特征', eyebrow: 'FEATURES', title: '只使用当时已经知道的信息',
-    description: '预期进球、xG、攻防乘数、伤停与阵容等特征都带有 as_of 时间截面。',
+    description: '近期进失球、伤停、近期战绩、历史交锋与休息天数都带有 as_of 时间截面。',
     detail: '本地赛前文件保留 as_of 时间截面；项目 AI 策略文档决定分类与表达方式，不调用外部足球数据 API。',
     input: 'match_features / team_aliases', output: '带来源与完整度的赛前输入', mark: '征',
   },
@@ -60,11 +60,9 @@ const flowSteps = [
 const tables = ['fixtures', 'fixture_snapshots', 'team_aliases', 'match_features', 'predictions', 'results', 'model_versions', 'match_review_queue'];
 
 const priorities = [
-  { id: '01', title: '明确预期进球', detail: '直接输入双方 expected goals，优先级最高。' },
-  { id: '02', title: 'xG / xGA 组合', detail: '结合本队进攻与对手防守表现估计。' },
-  { id: '03', title: '联赛均值 × 攻防乘数', detail: '使用相对联赛均值的攻防强度。' },
-  { id: '04', title: '完整赔率降级估计', detail: '去除水位后估计，并写入风险标记。' },
-  { id: '05', title: '联赛基线均值', detail: '信息不足时低完整度兜底，不输出强结论。' },
+  { id: '01', title: '近期场均进失球', detail: '交叉结合本队进攻与对手防守表现估计。' },
+  { id: '02', title: '完整赔率降级估计', detail: '去除水位后估计，并写入风险标记。' },
+  { id: '03', title: '联赛基线均值', detail: '信息不足时低完整度兜底，不输出强结论。' },
 ];
 
 const metrics = [

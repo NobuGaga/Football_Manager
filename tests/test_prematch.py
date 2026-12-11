@@ -109,7 +109,7 @@ class SportteryFeatureFetcherTest(unittest.TestCase):
             self.assertEqual(fixture["external_fixture_id"], "2042830")
             row = conn.execute("SELECT * FROM match_features").fetchone()
             self.assertEqual(row["source"], "sporttery_official_prematch")
-            self.assertAlmostEqual(row["completeness"], 0.45)
+            self.assertAlmostEqual(row["completeness"], 1.0)
             features = json.loads(row["feature_set_json"])
         self.assertEqual(features["home_recent_goals_avg"], 1.9)
         self.assertEqual(features["rest_days_home"], 5)
@@ -123,11 +123,11 @@ class SportteryFeatureFetcherTest(unittest.TestCase):
         prediction = FootballPredictor(self.db).predict_all(
             "2099-10-25", as_of="2099-10-24T00:00:00+00:00",
         )[0]
-        self.assertEqual(prediction["model_version"], "poisson-dc-v2")
+        self.assertEqual(prediction["model_version"], "poisson-dc-v4")
         self.assertEqual(prediction["analysis"]["method"], "recent_goal_averages")
         self.assertAlmostEqual(prediction["expected_home_goals"], 1.4)
         self.assertAlmostEqual(prediction["expected_away_goals"], 1.25)
-        self.assertEqual(prediction["data_completeness"], 0.45)
+        self.assertEqual(prediction["data_completeness"], 1.0)
         self.assertEqual(len(list((self.root / "snapshots").glob("sporttery_features_*.json"))), 2)
 
     def test_partial_endpoint_failure_keeps_other_official_features(self):

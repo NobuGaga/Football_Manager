@@ -89,22 +89,55 @@ class PipelineTest(unittest.TestCase):
         feature_file = self.root / "features.json"
         feature_file.write_text(json.dumps([{
             "fixture_key": self._key(), "as_of": "2099-10-25T09:30:00+00:00",
-            "expected_home_goals": 3.0, "expected_away_goals": 0.2,
+            "home_recent_goals_avg": 3.0, "home_recent_conceded_avg": 0.4,
+            "away_recent_goals_avg": 0.2, "away_recent_conceded_avg": 3.0,
         }]), encoding="utf-8")
         FeatureImporter(self.db).import_file(feature_file)
         prediction = FootballPredictor(self.db).predict_all(as_of="2099-10-25T09:00:00+00:00")[0]
         self.assertEqual(prediction["analysis"]["method"], "odds_only_fallback")
 
-    def test_explicit_features_results_report_and_backtest(self):
+    def test_removed_inputs_are_ignored(self):
         feature_file = self.root / "features.json"
         feature_file.write_text(json.dumps([{
             "fixture_key": self._key(), "as_of": "2099-10-24T07:00:00+00:00",
-            "expected_home_goals": 1.8, "expected_away_goals": 0.9,
-            "injuries": [], "lineups": [], "recent_form": {"home": "WWDL"},
+            "home_xg": 9.0, "home_xga": 9.0, "away_xg": 0.1, "away_xga": 0.1,
+            "expected_home_goals": 9.0, "expected_away_goals": 0.1,
+            "home_attack": 9.0, "home_defense": 9.0, "away_attack": 0.1, "away_defense": 0.1,
+            "lineups": {"home": "ignored"},
+            "home_recent_goals_avg": 1.8, "home_recent_conceded_avg": 1.2,
+            "away_recent_goals_avg": 0.8, "away_recent_conceded_avg": 1.4,
+        }]), encoding="utf-8")
+        result = FeatureImporter(self.db).import_file(feature_file)
+        self.assertEqual(result["errors"], [])
+        with Database(self.db).connect() as conn:
+            row = conn.execute("SELECT feature_set_json,completeness FROM match_features").fetchone()
+            features = json.loads(row["feature_set_json"])
+            removed = {
+                "home_xg", "home_xga", "away_xg", "away_xga",
+                "expected_home_goals", "expected_away_goals",
+                "home_attack", "home_defense", "away_attack", "away_defense", "lineups",
+            }
+            self.assertFalse(removed & features.keys())
+            self.assertEqual(row["completeness"], 0.4444)
+        prediction = FootballPredictor(self.db).predict_all(as_of="2099-10-24T08:00:00+00:00")[0]
+        self.assertEqual(prediction["model_version"], "poisson-dc-v4")
+        self.assertEqual(prediction["analysis"]["method"], "recent_goal_averages")
+        self.assertAlmostEqual(prediction["expected_home_goals"], 1.6)
+        self.assertAlmostEqual(prediction["expected_away_goals"], 1.0)
+
+    def test_recent_features_results_report_and_backtest(self):
+        feature_file = self.root / "features.json"
+        feature_file.write_text(json.dumps([{
+            "fixture_key": self._key(), "as_of": "2099-10-24T07:00:00+00:00",
+            "home_recent_goals_avg": 1.6, "home_recent_conceded_avg": 1.1,
+            "away_recent_goals_avg": 0.7, "away_recent_conceded_avg": 2.0,
+            "injuries": [], "recent_form": {"home": "WWDL"},
         }], ensure_ascii=False), encoding="utf-8")
         FeatureImporter(self.db).import_file(feature_file)
         prediction = FootballPredictor(self.db).predict_all(as_of="2099-10-24T08:00:00+00:00")[0]
-        self.assertEqual(prediction["analysis"]["method"], "explicit_expected_goals")
+        self.assertEqual(prediction["analysis"]["method"], "recent_goal_averages")
+        self.assertAlmostEqual(prediction["expected_home_goals"], 1.8)
+        self.assertAlmostEqual(prediction["expected_away_goals"], 0.9)
         paths = ReportGenerator(self.db, self.root / "reports").generate_daily_report("2099-10-25")
         for path in paths.values():
             self.assertTrue(Path(path).exists())

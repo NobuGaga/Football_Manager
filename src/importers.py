@@ -12,13 +12,16 @@ from utils import (DEFAULT_TIMEZONE, clean_text, first, fixture_key, local_date,
                    parse_datetime, payload_hash, read_structured_file, utc_now)
 
 FEATURE_FIELDS = (
-    "home_attack", "home_defense", "away_attack", "away_defense",
-    "home_xg", "home_xga", "away_xg", "away_xga",
     "home_recent_goals_avg", "home_recent_conceded_avg",
     "away_recent_goals_avg", "away_recent_conceded_avg",
-    "expected_home_goals", "expected_away_goals", "injuries", "lineups",
-    "rest_days_home", "rest_days_away", "recent_form", "h2h",
+    "injuries", "rest_days_home", "rest_days_away", "recent_form", "h2h",
 )
+REMOVED_INPUT_FIELDS = {
+    "home_xg", "home_xga", "away_xg", "away_xga",
+    "expected_home_goals", "expected_away_goals",
+    "home_attack", "home_defense", "away_attack", "away_defense",
+    "lineups",
+}
 
 
 class BaseImporter:
@@ -221,7 +224,9 @@ class FeatureImporter(BaseImporter):
                     as_of, _ = parse_datetime(as_of_text, tz_name="UTC") if "T" not in as_of_text else (datetime.fromisoformat(as_of_text.replace("Z", "+00:00")).astimezone(timezone.utc).isoformat(timespec="seconds"), "UTC")
                     features = clean_text(first(row, "features_json"))
                     feature_set = json.loads(features) if features else dict(row)
-                    feature_set = {k: v for k, v in feature_set.items() if k not in {"fixture_key", "比赛键", "as_of", "数据时间"}}
+                    feature_set = {k: v for k, v in feature_set.items()
+                                   if k not in {"fixture_key", "比赛键", "as_of", "数据时间"}
+                                   and k not in REMOVED_INPUT_FIELDS}
                     missing = [field for field in FEATURE_FIELDS if field not in feature_set or not clean_text(feature_set[field])]
                     completeness = round((len(FEATURE_FIELDS) - len(missing)) / len(FEATURE_FIELDS), 4)
                     conn.execute("""INSERT INTO match_features(
